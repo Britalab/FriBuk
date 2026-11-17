@@ -13,6 +13,10 @@ import { lineToHtml, listNumbers, stripInline } from "../src/utils/richText.js";
 
 const SITE_NAME = "FriBuk";
 export const DEFAULT_API_URL = "https://api.fribuk.com";
+// Dirección oficial del sitio. Las páginas siempre se anuncian con ella
+// (canonical, enlaces para compartir), aunque se visiten desde fribuk.com
+// sin www o desde fribuk.pages.dev: así Google no las ve como duplicadas.
+export const SITE_ORIGIN = "https://www.fribuk.com";
 export const API_TIMEOUT_MS = 4000;
 const DESCRIPTION_MAX_LENGTH = 180;
 
@@ -221,7 +225,7 @@ export async function renderStoryPage(context, storyId, chapterId) {
 
     if (!(page.headers.get("content-type") || "").includes("text/html")) return page;
 
-    return applyPreview(page, buildPreview(data, new URL(request.url).origin));
+    return applyPreview(page, buildPreview(data, SITE_ORIGIN));
   } catch (error) {
     console.error("No se pudo preparar la vista previa:", error);
     return appPage(context);

@@ -4,7 +4,7 @@
 
 import { TIPS_AUTHOR } from "../src/data/consejos.js";
 import { stripInline } from "../src/utils/richText.js";
-import { excerpt } from "./storyPreview.js";
+import { SITE_ORIGIN, excerpt } from "./storyPreview.js";
 import { fetchPublishedTips, TIPS_DESCRIPTION } from "./tipsPage.js";
 
 const PAGES = [
@@ -60,7 +60,7 @@ export async function renderLlmsText(context) {
   }
 
   return new Response(
-    request.method === "HEAD" ? null : buildLlmsText(new URL(request.url).origin, tips),
+    request.method === "HEAD" ? null : buildLlmsText(SITE_ORIGIN, tips),
     {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",

@@ -7,6 +7,10 @@ Disallow: /notificaciones
 Disallow: /actividad
 Disallow: /support
 Disallow: /create-story
+Disallow: /stories/*/edit
+Disallow: /stories/*/create-chapter
+Disallow: /stories/*/chapters/*/edit
+Disallow: /forum/new
 Disallow: /login
 Disallow: /register
 Disallow: /recuperar

@@ -3,7 +3,7 @@
 // Al compartir el enlace de un perfil, la vista previa muestra el nombre y
 // la foto de esa persona en vez de la tarjeta genérica de FriBuk.
 
-import { appPage, applyPreview, escapeHtml, excerpt, jsonLd } from "./storyPreview.js";
+import { SITE_ORIGIN, appPage, applyPreview, escapeHtml, excerpt, jsonLd } from "./storyPreview.js";
 
 const SITE_NAME = "FriBuk";
 const DEFAULT_API_URL = "https://api.fribuk.com";
@@ -97,7 +97,7 @@ export async function renderProfilePage(context, userId) {
 
     return applyPreview(
       page,
-      buildProfilePreview(data, new URL(request.url).origin, apiUrl)
+      buildProfilePreview(data, SITE_ORIGIN, apiUrl)
     );
   } catch (error) {
     console.error("No se pudo preparar la vista previa del perfil:", error);

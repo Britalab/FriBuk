@@ -3,7 +3,7 @@
 // con datos estructurados, legible sin JavaScript. Ver storyPreview.js.
 
 import { FAQ } from "../src/data/faq.js";
-import { appPage, applyPreview, escapeHtml, jsonLd } from "./storyPreview.js";
+import { SITE_ORIGIN, appPage, applyPreview, escapeHtml, jsonLd } from "./storyPreview.js";
 
 const TITLE = "Preguntas frecuentes | FriBuk";
 const DESCRIPTION =
@@ -52,7 +52,7 @@ export async function renderFaqPage(context) {
 
     if (!(page.headers.get("content-type") || "").includes("text/html")) return page;
 
-    return applyPreview(page, buildFaqPage(new URL(request.url).origin));
+    return applyPreview(page, buildFaqPage(SITE_ORIGIN));
   } catch (error) {
     console.error("No se pudieron preparar las preguntas frecuentes:", error);
     return appPage(context);

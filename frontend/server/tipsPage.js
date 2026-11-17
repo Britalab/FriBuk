@@ -11,6 +11,7 @@ import { TIPS_AUTHOR } from "../src/data/consejos.js";
 import { stripInline } from "../src/utils/richText.js";
 import {
   API_TIMEOUT_MS,
+  SITE_ORIGIN,
   DEFAULT_API_URL,
   appPage,
   applyPreview,
@@ -195,7 +196,7 @@ async function renderWith(context, loadPreview) {
   if (request.method !== "GET" && request.method !== "HEAD") return context.next();
 
   try {
-    const preview = await loadPreview(new URL(request.url).origin);
+    const preview = await loadPreview(SITE_ORIGIN);
     const page = await appPage(context);
 
     if (!(page.headers.get("content-type") || "").includes("text/html")) return page;

@@ -11,6 +11,7 @@ import InstallButton from "./components/InstallButton";
 import PushNavigation from "./components/PushNavigation";
 import MetaPixel from "./components/MetaPixel";
 import ScrollToTop from "./components/ScrollToTop";
+import CanonicalLink from "./components/CanonicalLink";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 import Login from "./pages/Login";
@@ -68,6 +69,7 @@ function App() {
         <PushNavigation />
         <MetaPixel />
         <ScrollToTop />
+        <CanonicalLink />
 
         <Routes>
           <Route path="/" element={<Feed />} />
