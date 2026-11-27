@@ -11,6 +11,7 @@ import {
   updateAppBadge,
 } from "../utils/appBadge";
 import { formatUnreadCount, rememberMessagesReturnPath } from "../utils/messages";
+import { logoSrc } from "../utils/seasonal";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -69,7 +70,7 @@ export default function Navbar() {
         {/* Logo */}
         <Link to="/" className="navbar-logo">
           <img
-            src="/logo-fribuk.jpg"
+            src={logoSrc()}
             alt="FriBuk"
             className="navbar-logo-image"
           />
