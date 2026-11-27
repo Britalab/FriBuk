@@ -6,9 +6,32 @@ const NEW_YEAR_FROM = new Date(2026, 11, 31);
 const NEW_YEAR_UNTIL = new Date(2027, 0, 7);
 
 const SEASONS = {
-  navidad: { logo: "/logo-fribuk-navidad.webp", icons: "/icons/navidad/" },
-  anonuevo: { logo: "/logo-fribuk-anonuevo.webp", icons: "/icons/anonuevo/" },
+  navidad: {
+    logo: "/logo-fribuk-navidad.webp",
+    icons: "/icons/navidad/",
+    banner: {
+      small: "/banner-navidad-900.webp",
+      large: "/banner-navidad.webp",
+      largeWidth: 1600,
+      alt: "Te deseamos una muy Feliz Navidad",
+    },
+  },
+  anonuevo: {
+    logo: "/logo-fribuk-anonuevo.webp",
+    icons: "/icons/anonuevo/",
+    banner: {
+      small: "/banner-anonuevo-900.webp",
+      large: "/banner-anonuevo.webp",
+      largeWidth: 1376,
+      alt: "¡Feliz Año Nuevo 2027!, les desea FriBuk",
+    },
+  },
 };
+
+// Banner del inicio (proporción 2:1), o null fuera de temporada.
+export function seasonalBanner(now = new Date()) {
+  return SEASONS[currentSeason(now)]?.banner || null;
+}
 
 export function currentSeason(now = new Date()) {
   if (now < NEW_YEAR_FROM) return "navidad";

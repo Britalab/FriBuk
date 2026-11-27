@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentSeason, isChristmasSeason, logoSrc } from "./seasonal";
+import { currentSeason, isChristmasSeason, logoSrc, seasonalBanner } from "./seasonal";
 
 describe("logos de temporada", () => {
   it("Navidad hasta el 30 de diciembre incluido", () => {
@@ -17,5 +17,12 @@ describe("logos de temporada", () => {
   it("vuelve al logo de siempre el 7 de enero", () => {
     expect(currentSeason(new Date(2027, 0, 7))).toBe(null);
     expect(logoSrc(new Date(2027, 0, 7))).toBe("/logo-fribuk.jpg");
+  });
+
+  it("cambia el banner del inicio según la temporada", () => {
+    expect(seasonalBanner(new Date(2026, 11, 30)).large).toBe("/banner-navidad.webp");
+    expect(seasonalBanner(new Date(2026, 11, 31)).large).toBe("/banner-anonuevo.webp");
+    expect(seasonalBanner(new Date(2027, 0, 6, 23, 59)).large).toBe("/banner-anonuevo.webp");
+    expect(seasonalBanner(new Date(2027, 0, 7))).toBe(null);
   });
 });

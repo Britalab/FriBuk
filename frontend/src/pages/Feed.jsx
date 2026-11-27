@@ -21,7 +21,7 @@ import {
 } from "../utils/storySearch";
 import { GENRES } from "../utils/genres";
 import CoverImage from "../components/CoverImage";
-import { isChristmasSeason } from "../utils/seasonal";
+import { seasonalBanner } from "../utils/seasonal";
 
 const FEED_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:wght@700;900&display=swap";
@@ -358,19 +358,21 @@ export default function Feed() {
     );
   }
 
+  const banner = seasonalBanner();
+
   return (
     <main className="feed-page">
       <div className="feed-container">
 
-        {isChristmasSeason() && (
+        {banner && (
           <img
             className="feed-season-banner"
-            src="/banner-navidad-900.webp"
-            srcSet="/banner-navidad-900.webp 900w, /banner-navidad.webp 1600w"
+            src={banner.small}
+            srcSet={`${banner.small} 900w, ${banner.large} ${banner.largeWidth}w`}
             sizes="(max-width: 932px) calc(100vw - 32px), 900px"
             width="1600"
             height="800"
-            alt="Te deseamos una muy Feliz Navidad"
+            alt={banner.alt}
           />
         )}
 
