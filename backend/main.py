@@ -25,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 from collections import deque
 import base64
+import hashlib
 import json
 import threading
 import time
@@ -136,13 +137,82 @@ def new_auth_client() -> Client:
         options=SyncClientOptions(auto_refresh_token=False, persist_session=False)
     )
 
+
+# ============================================================
+# TOKENS VERIFICADOS
+# ============================================================
+
+# Cada verificación con Supabase Auth deja logs, y el plan gratis trae 1 GB
+# de logs al mes. La app consulta al backend cada 30-60 segundos (presencia,
+# notificaciones, mensajes), así que un token ya verificado se recuerda
+# unos minutos, nunca más allá de su vencimiento. Al cambiar algo de una
+# cuenta (contraseña, avatar, bloqueo, eliminación) se olvidan sus tokens:
+# ver update_auth_user.
+AUTH_CACHE_SECONDS = 5 * 60
+AUTH_CACHE_MAX_TOKENS = 2000
+auth_cache: dict[str, tuple[float, object]] = {}
+auth_cache_lock = threading.Lock()
+
+
+def token_expires_at(access_token: str) -> float | None:
+    # El "exp" del JWT (ya verificado por Supabase), en segundos epoch.
+    try:
+        payload = access_token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        return float(json.loads(base64.urlsafe_b64decode(payload))["exp"])
+    except Exception:
+        return None
+
+
+def verify_access_token(access_token: str):
+    key = hashlib.sha256(access_token.encode()).hexdigest()
+    now = time.monotonic()
+    with auth_cache_lock:
+        cached = auth_cache.get(key)
+        if cached and cached[0] > now:
+            return cached[1]
+
+    response = supabase_public.auth.get_user(access_token)
+
+    expires_at = token_expires_at(access_token)
+    if response and getattr(response, "user", None) and expires_at:
+        seconds = min(AUTH_CACHE_SECONDS, expires_at - time.time())
+        if seconds > 0:
+            with auth_cache_lock:
+                if len(auth_cache) >= AUTH_CACHE_MAX_TOKENS:
+                    for old_key in [k for k, (until, _) in auth_cache.items() if until <= now]:
+                        del auth_cache[old_key]
+                    if len(auth_cache) >= AUTH_CACHE_MAX_TOKENS:
+                        auth_cache.clear()
+                auth_cache[key] = (now + seconds, response)
+    return response
+
+
+def forget_user_tokens(user_id: str) -> None:
+    with auth_cache_lock:
+        for key in [
+            key for key, (_, response) in auth_cache.items()
+            if str(response.user.id) == str(user_id)
+        ]:
+            del auth_cache[key]
+
+
+def update_auth_user(user_id: str, attributes: dict):
+    # Cambia la cuenta en Supabase Auth y olvida sus tokens recordados, para
+    # que la próxima petición vea los datos nuevos (o el bloqueo).
+    try:
+        return supabase_admin.auth.admin.update_user_by_id(user_id, attributes)
+    finally:
+        forget_user_tokens(user_id)
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
     access_token = credentials.credentials
 
     try:
-        response = supabase_public.auth.get_user(access_token)
+        response = verify_access_token(access_token)
 
         if not response.user:
             raise HTTPException(
@@ -1093,7 +1163,7 @@ def get_story(
             access_token = credentials.credentials
 
             # Validamos el token con Supabase Auth.
-            response_user = supabase_public.auth.get_user(access_token)
+            response_user = verify_access_token(access_token)
 
             if not response_user.user:
                 raise HTTPException(
@@ -1732,7 +1802,7 @@ def needs_welcome_email(auth_user) -> bool:
 def set_welcome_email_flag(auth_user, value: bool) -> None:
     app_metadata = dict(auth_user.app_metadata or {})
     app_metadata[WELCOME_EMAIL_FLAG] = value
-    supabase_admin.auth.admin.update_user_by_id(
+    update_auth_user(
         str(auth_user.id),
         {"app_metadata": app_metadata}
     )
@@ -2009,7 +2079,7 @@ def recovery_user_id_from_session(access_token: str) -> str | None:
     # Una sesión normal no alcanza, para que quien solo tenga una sesión
     # abierta no pueda cambiar la contraseña sin conocer la actual.
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
         recovery_user = response_user.user if response_user else None
     except Exception:
         recovery_user = None
@@ -2066,7 +2136,7 @@ def update_password_with_recovery(body: PasswordUpdateRequest):
         raise expired
 
     try:
-        supabase_admin.auth.admin.update_user_by_id(
+        update_auth_user(
             user_id, {"password": password}
         )
     except Exception as e:
@@ -2117,7 +2187,7 @@ def upload_avatar(
 
         user_metadata = dict(current_user.user_metadata or {})
         user_metadata["avatar_url"] = avatar_url
-        supabase_admin.auth.admin.update_user_by_id(
+        update_auth_user(
             str(current_user.id),
             {"user_metadata": user_metadata}
         )
@@ -2153,7 +2223,7 @@ def upload_banner(
 
         user_metadata = dict(current_user.user_metadata or {})
         user_metadata["banner_url"] = banner_url
-        supabase_admin.auth.admin.update_user_by_id(
+        update_auth_user(
             str(current_user.id),
             {"user_metadata": user_metadata}
         )
@@ -2171,7 +2241,7 @@ def delete_banner(current_user=Depends(get_current_user)):
     try:
         user_metadata = dict(current_user.user_metadata or {})
         user_metadata["banner_url"] = None
-        supabase_admin.auth.admin.update_user_by_id(
+        update_auth_user(
             str(current_user.id),
             {"user_metadata": user_metadata}
         )
@@ -2199,7 +2269,7 @@ def create_story(
 
     try:
         # 1. Validar el JWT con Supabase Auth
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -2253,7 +2323,7 @@ def upload_cover(
 
     try:
         # Verificar usuario autenticado
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -2331,7 +2401,7 @@ def update_story(
 
     try:
         # 1. Validar el token con Supabase Auth
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -2418,7 +2488,7 @@ def get_current_admin(
 
     try:
         # 1. Validar el token con Supabase Auth
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -2591,7 +2661,7 @@ def create_support_request(
 
     try:
         # 1. Validar el JWT con Supabase Auth
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -2654,7 +2724,7 @@ def get_support_requests(
 
     try:
         # 1. Validar el usuario
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -2787,7 +2857,7 @@ def create_comment(
 
     try:
         # 1. Validar el JWT
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -2845,7 +2915,7 @@ def delete_comment(
     access_token = credentials.credentials
 
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -2888,7 +2958,7 @@ def create_vote(
     access_token = credentials.credentials
 
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -2942,7 +3012,7 @@ def remove_vote(
     access_token = credentials.credentials
 
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -2972,7 +3042,7 @@ def get_my_vote(
     access_token = credentials.credentials
 
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -3199,7 +3269,7 @@ def get_chapters(
             access_token = credentials.credentials
 
             # Validamos el token con Supabase Auth.
-            response_user = supabase_public.auth.get_user(access_token)
+            response_user = verify_access_token(access_token)
 
             if not response_user.user:
                 raise HTTPException(
@@ -3234,7 +3304,7 @@ def get_chapters(
 
             if credentials:
                 try:
-                    response_user = supabase_public.auth.get_user(
+                    response_user = verify_access_token(
                         credentials.credentials
                     )
                     is_author = bool(
@@ -3276,7 +3346,7 @@ def create_chapter(
     access_token = credentials.credentials
 
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -3356,7 +3426,7 @@ def delete_chapter(
     access_token = credentials.credentials
 
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -3408,7 +3478,7 @@ def update_chapter(
 
     try:
         # 1. Validar el token con Supabase Auth
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -3536,7 +3606,7 @@ def create_or_update_rating(
     access_token = credentials.credentials
 
     try:
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
@@ -3656,7 +3726,7 @@ def get_chapter(
 
     try:
         # 1. Validar el token con Supabase Auth
-        response_user = supabase_public.auth.get_user(access_token)
+        response_user = verify_access_token(access_token)
 
         if not response_user.user:
             raise HTTPException(
@@ -3954,7 +4024,7 @@ def get_optional_forum_user(
         return None
 
     try:
-        response_user = supabase_public.auth.get_user(credentials.credentials)
+        response_user = verify_access_token(credentials.credentials)
         if not response_user.user:
             raise HTTPException(status_code=401, detail="Token inválido")
         return response_user.user
@@ -4746,7 +4816,7 @@ def get_optional_current_user(
         return None
 
     try:
-        response = supabase_public.auth.get_user(credentials.credentials)
+        response = verify_access_token(credentials.credentials)
         return response.user
     except Exception:
         return None

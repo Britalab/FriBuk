@@ -213,7 +213,7 @@ def placeholder_email() -> str:
 def close_access(user_id: str) -> None:
     # Quita el correo, la contraseña y las imágenes del perfil, y bloquea el
     # inicio de sesión. El correo real queda libre para registrarse otra vez.
-    db().auth.admin.update_user_by_id(user_id, {
+    fribuk().update_auth_user(user_id, {
         "email": placeholder_email(),
         "email_confirm": True,
         "password": secrets.token_urlsafe(32),

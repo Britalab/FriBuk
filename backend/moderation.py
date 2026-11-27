@@ -483,7 +483,7 @@ def set_profile_image(user_id: str, key: str, value: str | None) -> None:
     auth_user = main.get_public_auth_user(user_id)
     metadata = dict(auth_user.user_metadata or {})
     metadata[key] = value
-    main.supabase_admin.auth.admin.update_user_by_id(
+    main.update_auth_user(
         user_id, {"user_metadata": metadata}
     )
 

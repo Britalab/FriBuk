@@ -239,7 +239,7 @@ class PushTestCase(unittest.TestCase):
         self.subscribe(AUTHOR_ID)
         self.presence(True)
 
-        with mock.patch.object(push.time, "monotonic", return_value=push.time.monotonic() + 60):
+        with mock.patch.object(push.time, "monotonic", return_value=push.time.monotonic() + push.PRESENCE_SECONDS + 1):
             comment_on_story()
         self.assertEqual(len(self.sent), 1)
 

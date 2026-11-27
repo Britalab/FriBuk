@@ -2,12 +2,12 @@ import { useEffect } from "react";
 import api from "../api/client";
 import { getAccessToken } from "../api/session";
 
-const PRESENCE_INTERVAL_MS = 30000;
+const PRESENCE_INTERVAL_MS = 60000;
 
-// Mientras FriBuk está en pantalla, avisa al backend cada 30 segundos que
+// Mientras FriBuk está en pantalla, avisa al backend cada 60 segundos que
 // la persona la está usando: así no le llegan avisos push que ya ve en la
 // campana y en Mensajes. Al salir lo avisa al momento; si ese último aviso
-// no alcanza a llegar, el backend lo da por terminado a los 45 segundos.
+// no alcanza a llegar, el backend lo da por terminado a los 90 segundos.
 export function useAppPresence(userId) {
   useEffect(() => {
     if (!userId) return undefined;

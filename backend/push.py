@@ -44,9 +44,9 @@ PUSH_TTL_SECONDS = 86400
 PUSH_TIMEOUT_SECONDS = 10
 MESSAGE_PREVIEW_LENGTH = 120
 GONE_STATUSES = {404, 410}
-# La app avisa cada 30 segundos mientras está en pantalla; con margen para
+# La app avisa cada 60 segundos mientras está en pantalla; con margen para
 # la demora de la red.
-PRESENCE_SECONDS = 45
+PRESENCE_SECONDS = 90
 MAX_TRACKED_PRESENCE = 20000
 
 SUPPORT_STATUS_LABELS = {

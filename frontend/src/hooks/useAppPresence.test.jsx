@@ -26,9 +26,12 @@ afterEach(() => {
 });
 
 describe("useAppPresence", () => {
-  it("avisa que está usando FriBuk al abrirla y cada 30 segundos", () => {
+  it("avisa que está usando FriBuk al abrirla y cada 60 segundos", () => {
     renderHook(() => useAppPresence("u1"));
     expect(api.post).toHaveBeenCalledWith("/push/presence", { active: true });
+
+    vi.advanceTimersByTime(30000);
+    expect(api.post).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(30000);
     expect(api.post).toHaveBeenCalledTimes(2);
